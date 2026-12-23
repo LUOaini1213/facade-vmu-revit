@@ -1,7 +1,8 @@
 """A small linear-elastic 3D frame solver (direct stiffness method), written out so it can be read.
 
 Elements are 2-node Euler-Bernoulli beam-columns (12 DOF) with optional end releases, or truss
-bars (axial only). Local axes follow the OpenSees convention: x runs from node i to node j, the
+bars (pinned at both ends: axial force, plus the shear and span moment of any load on the bar itself).
+Local axes follow the OpenSees convention: x runs from node i to node j, the
 user gives a vector `vecxz` lying in the local x-z plane, y = vecxz x x, z = x x y. Iy is the
 second moment about local y (bending that deflects along local z), Iz about local z.
 
@@ -9,7 +10,10 @@ Loads: nodal forces/moments, and uniformly distributed forces on elements given 
 (self-weight, wind on a member). Released DOFs are condensed out of each element (stiffness and
 fixed-end forces), so a pinned end carries exactly zero moment.
 
-Units are whatever the caller uses consistently; the structure model uses kN and m.
+`solve` refuses a model it cannot answer for: an unknown load case, a load on an element that does
+not exist, or a mechanism.
+
+Units are whatever the caller uses consistently; the tests use kN and m.
 """
 import numpy as np
 
@@ -124,6 +128,18 @@ class Model:
         fc[keep] = fef[keep] - krk.T @ inv @ fef[rel]
         return kc, fc, (rel, keep, inv, krk)
 
+    @staticmethod
+    def _refuse_mechanism(Kff):
+        """Raise if the free DOFs can move without straining anything. LU would otherwise return
+        displacements of the order of 1e11 and reactions that do not balance the load. The matrix is
+        scaled to a unit diagonal first, so translations and rotations are compared like for like."""
+        if not Kff.size:
+            return
+        s = 1.0 / np.sqrt(np.diag(Kff))
+        lam = np.linalg.eigvalsh(Kff * np.outer(s, s))
+        if lam[0] < 10 * len(lam) * np.finfo(float).eps * lam[-1]:
+            raise ValueError("the model is a mechanism: a support or a connection is missing")
+
     # --- solving -------------------------------------------------------------------------------------------
     def solve(self, case):
         names = list(self.nodes)
@@ -132,7 +148,12 @@ class Model:
         K = np.zeros((ndof, ndof))
         F = np.zeros(ndof)
         cache = {}
-        c = self.cases.get(case, {"nodal": {}, "udl": {}})
+        if case not in self.cases:
+            raise ValueError("unknown load case %r" % (case,))
+        c = self.cases[case]
+        unknown = [n for n in c["udl"] if n not in self.elements] + [n for n in c["nodal"] if n not in self.nodes]
+        if unknown:
+            raise ValueError("load case %r loads elements or nodes that do not exist: %s" % (case, unknown))
         for name, e in self.elements.items():
             R3, L = self.axes(e)
             T = np.zeros((12, 12))
@@ -141,6 +162,8 @@ class Model:
             k = self.k_local(e, L)
             w = c["udl"].get(name)
             fef = self.fef_local(R3 @ w, L) if w is not None else np.zeros(12)
+            if e["type"] == "truss":                          # pin-ended: half the load each end, no moments
+                fef[[4, 5, 10, 11]] = 0.0
             kc, fc, cond = self._condensed(e, k, fef)
             cache[name] = (T, kc, fc, cond, k, fef, L)
             dofs = np.r_[DOF * index[e["i"]]:DOF * index[e["i"]] + 6, DOF * index[e["j"]]:DOF * index[e["j"]] + 6]
@@ -159,6 +182,7 @@ class Model:
             raise ValueError("load on a DOF that nothing resists")
         fixed |= free_zero
         free = ~fixed
+        self._refuse_mechanism(K[np.ix_(free, free)])
         U = np.zeros(ndof)
         U[free] = np.linalg.solve(K[np.ix_(free, free)], F[free])
         R = K @ U - F                                         # reactions (plus equivalent loads) at fixed DOFs
@@ -185,7 +209,7 @@ class Model:
         e = self.elements[name]
         R3, L = self.axes(e)
         f = res["forces"][name]
-        w = self.cases.get(case, {"udl": {}})["udl"].get(name)
+        w = self.cases[case]["udl"].get(name)
         wx, wy, wz = R3 @ w if w is not None else np.zeros(3)
         out = []
         for s in np.linspace(0.0, L, stations):

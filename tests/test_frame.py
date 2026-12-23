@@ -171,3 +171,51 @@ def test_reactions_balance_loads_on_a_space_frame():
         reac[:3] += f[:3]
         reac[3:] += f[3:] + np.cross(m.nodes[n], f[:3])
     assert np.allclose(total + reac, 0, atol=1e-9)
+
+
+def test_column_bends_about_the_axis_vecxz_selects():
+    """vecxz = global X on a vertical member puts local z along X: a push in X uses Iy, in Y uses Iz."""
+    P = 2.0
+    for f, dof, I in (([P, 0, 0, 0, 0, 0], 0, IY), ([0, P, 0, 0, 0, 0], 1, IZ)):
+        m = Model()
+        m.node("a", (0, 0, 0))
+        m.node("b", (0, 0, L))
+        m.support("a", [1] * 6)
+        m.beam("e", "a", "b", E, G, A, IY, IZ, J, (1, 0, 0))
+        m.load_node("c", "b", f)
+        assert m.solve("c")["u"]["b"][dof] == pytest.approx(P * L ** 3 / (3 * E * I), rel=1e-9)
+
+
+def test_truss_under_its_own_weight_is_pin_ended():
+    w = 1.5
+    m = Model()
+    m.node("a", (0, 0, 0))
+    m.node("b", (L, 0, 0))
+    m.support("a", [1] * 6)                        # clamped, so an end moment would show up here
+    m.support("b", [1] * 6)
+    m.truss("t", "a", "b", E, A)
+    m.load_udl("c", "t", (0, 0, -w))
+    r = m.solve("c")
+    for n in "ab":
+        assert r["reactions"][n] == pytest.approx([0, 0, w * L / 2, 0, 0, 0], abs=1e-12)
+    assert abs(m.internal(r, "t", "c", 3)[1][5]) == pytest.approx(w * L ** 2 / 8, rel=1e-12)
+
+
+def test_a_mechanism_is_refused():
+    m = Model()
+    m.node("a", (0, 0, 0))
+    m.node("b", (3, 2, 1))                         # inclined: no zero on the diagonal gives it away
+    m.support("a", [1] * 6)
+    m.beam("e", "a", "b", E, G, A, IY, IZ, J, (0, 0, 1), release_i=(4, 5))
+    m.load_node("c", "b", [0, 0, -1, 0, 0, 0])
+    with pytest.raises(ValueError, match="mechanism"):
+        m.solve("c")
+
+
+def test_loads_that_would_be_dropped_are_refused():
+    m, _ = cantilever([0, 0, -1, 0, 0, 0])
+    with pytest.raises(ValueError, match="unknown load case"):
+        m.solve("C")
+    m.load_udl("c", "E", (0, 0, -1))
+    with pytest.raises(ValueError, match="do not exist"):
+        m.solve("c")

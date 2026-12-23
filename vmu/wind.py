@@ -23,19 +23,19 @@ PARAMS = {
     "zmin": 2.0,            # [code] Table 4.1, category II (m)
     "k_I": 1.0,             # [code] 4.4(1) Note 2 recommended
     "c_o": 1.0,             # [choice] flat site, no orography
-    "cf_square": 2.0,       # [code] 7.6, Figure 7.23 for d/b = 1 with sharp-ish corners, psi_lambda = 1
+    "cf_square": 2.1,       # [code] 7.6, Figure 7.23, d/b = 1, sharp corners; [choice] psi_r = psi_lambda = 1
     "cf_circle": 1.2,       # [code] 7.9, cylinders at subcritical Reynolds numbers
 }
 
 # EN 1991-1-4 Table 7.9, solidity 1: zone coefficients for l/h <= 3, 5, >= 10 (no return corners)
-# and with return corners of length >= h. [code] -- verified against the standard's text (see README).
+# and with return corners of length >= h. [code] Values read against EN 1991-1-4:2005+A1:2010.
 TABLE_7_9 = {
     3.0: {"A": 2.3, "B": 1.4, "C": 1.2, "D": 1.2},
     5.0: {"A": 2.9, "B": 1.8, "C": 1.4, "D": 1.2},
     10.0: {"A": 3.4, "B": 2.1, "C": 1.7, "D": 1.2},
     "return": {"A": 2.1, "B": 1.8, "C": 1.4, "D": 1.2},
 }
-ZONES = [("A", 0.3), ("B", 2.0), ("C", 4.0), ("D", float("inf"))]   # zone ends, multiples of h from the free end
+ZONES = [("A", 0.3), ("B", 2.0), ("C", 4.0), ("D", float("inf"))]   # zone ends, multiples of h from the end where the zones start
 
 
 def peak_pressure(z, p=PARAMS):
@@ -64,8 +64,11 @@ def _no_return(lh):
 
 
 def zone_coefficients(length, height, return_length):
-    """c_p,net per zone for a solid wall of `length` and `height` whose far end has a return corner
-    of `return_length` (0 = free end). Between 0 and h the note to Table 7.9 allows linear
+    """c_p,net per zone for a solid wall of `length` and `height`. `return_length` is the return at the
+    end the zones are measured FROM (0 = that end is free): Figure 7.19 puts its zero at the return
+    corner. A wall with a return at one end only needs both runs, one from the corner with the
+    return and one from the free end with return_length = 0; the reduced zone A of the return row
+    does not apply at the free end. Between 0 and h the note to Table 7.9 allows linear
     interpolation between the rows without and with return corners."""
     base = _no_return(length / height)
     if return_length <= 0:
@@ -76,7 +79,7 @@ def zone_coefficients(length, height, return_length):
 
 
 def cp_net_along(s, height, coeffs):
-    """Coefficient at distance s from the free end."""
+    """Coefficient at distance s from the end the zones start at (see zone_coefficients)."""
     for zone, end in ZONES:
         if s < end * height:
             return coeffs[zone], zone

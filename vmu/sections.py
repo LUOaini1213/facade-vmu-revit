@@ -100,7 +100,7 @@ def properties(designation):
         out = {"Iy": Iy, "Iz": Iz, "Wel_y": Iy / (h / 2.0), "Wel_z": Iz / (b / 2.0),
                "Wpl_y": P.plastic_modulus(loops, 1), "Wpl_z": P.plastic_modulus(loops, 0),
                "It": It, "Wt": Wt,
-               # EN 1993-1-1 6.2.6(3)(c): shear parallel to the depth A h / (b + h), to the width A b / (b + h)
+               # EN 1993-1-1 6.2.6(3)(f): shear parallel to the depth A h / (b + h), to the width A b / (b + h)
                "Av_z": A * h / (b + h), "Av_y": A * b / (b + h)}
     out.update({"designation": designation, "kind": s["kind"], "A": A, "mass": A * 1e-6 * STEEL_DENSITY,
                 "iy": math.sqrt(out["Iy"] / A), "iz": math.sqrt(out["Iz"] / A)})

@@ -82,7 +82,7 @@ def build(job_path: str) -> dict:
     return {
         "Uuid": str(uuid.uuid4()),
         "IsCustomNode": False,
-        "Description": "Runs job.py inside Revit whenever the file changes (curved-facade-revit).",
+        "Description": "Runs job.py inside Revit whenever the file changes (facade-vmu-revit).",
         "Name": "bridge",
         "ElementResolver": {"ResolutionMap": {}},
         "Inputs": [],
