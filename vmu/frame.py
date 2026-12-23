@@ -11,7 +11,8 @@ Loads: nodal forces/moments, and uniformly distributed forces on elements given 
 fixed-end forces), so a pinned end carries exactly zero moment.
 
 `solve` refuses a model it cannot answer for: an unknown load case, a load on an element that does
-not exist, or a mechanism.
+not exist, or a mechanism. A DOF that no element stiffens (rotations at a node only trusses reach) is
+held at zero instead, counted in `zero_stiffness_dofs`, and refused only if a load acts on it.
 
 Units are whatever the caller uses consistently; the tests use kN and m.
 """
@@ -146,6 +147,7 @@ class Model:
         index = {n: i for i, n in enumerate(names)}
         ndof = DOF * len(names)
         K = np.zeros((ndof, ndof))
+        diag0 = np.zeros(ndof)                                # diagonal before any end release
         F = np.zeros(ndof)
         cache = {}
         if case not in self.cases:
@@ -168,6 +170,7 @@ class Model:
             cache[name] = (T, kc, fc, cond, k, fef, L)
             dofs = np.r_[DOF * index[e["i"]]:DOF * index[e["i"]] + 6, DOF * index[e["j"]]:DOF * index[e["j"]] + 6]
             K[np.ix_(dofs, dofs)] += T.T @ kc @ T
+            diag0[dofs] += np.diag(T.T @ k @ T)
             F[dofs] -= T.T @ fc
         for n, f in c["nodal"].items():
             F[DOF * index[n]:DOF * index[n] + 6] += f
@@ -175,9 +178,10 @@ class Model:
         for n, fx in self.fix.items():
             fixed[DOF * index[n]:DOF * index[n] + 6] = fx
         # DOFs no element stiffens (rotations of nodes that only trusses reach) are restrained too;
-        # any load put on one would be lost, so that is an error.
-        diag = np.abs(np.diag(K))
-        free_zero = (~fixed) & (diag < 1e-9 * max(diag.max(), 1.0))
+        # any load put on one would be lost, so that is an error. Each DOF is judged against its own
+        # stiffness before end releases (plus rounding), not against the stiffest DOF of the model: a very
+        # large EA must not make a real bending stiffness look like zero.
+        free_zero = (~fixed) & (np.abs(np.diag(K)) <= 1e-9 * diag0 + 1e-20 * diag0.max())
         if np.any(np.abs(F[free_zero]) > 1e-12):
             raise ValueError("load on a DOF that nothing resists")
         fixed |= free_zero

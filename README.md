@@ -36,7 +36,8 @@ python -m pytest -q
 ```
 
 `tests/test_frame.py` checks the frame solver against closed-form results and equilibrium, and that it refuses
-a mechanism or a load that would be dropped. `tests/test_library.py` checks the section properties against
-closed-form formulas, the extrusion clearances, that unit loads on the anchors add up to the units' weight and
-wind, and the wind functions against a hand calculation and EN 1991-1-4 Table 7.9. Nothing has been compared with
+a mechanism or a load that would be dropped. `tests/test_library.py` checks the section areas, second moments of
+area and plastic moduli against closed-form formulas (not the torsion constants, shear areas or section classes),
+the extrusion clearances, that unit loads on the anchors balance the units' weight and wind in force and moment,
+and the wind functions against a hand calculation and EN 1991-1-4 Table 7.9. Nothing has been compared with
 another analysis program or with a Revit model. The structural numbers are illustrative, not a design.

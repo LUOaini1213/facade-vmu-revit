@@ -76,6 +76,29 @@ def test_unit_loads_reach_existing_anchors_and_add_up():
         assert sum(r[5] for r in rows) == pytest.approx(0.8 * (hi - lo) * 1e-3 * 4.0)
 
 
+def test_unit_loads_balance_moments():
+    """Moments of the anchor loads against those of the weight and the wind, for every unit whose two
+    edges have an anchor of their own (next to the corner, the corner anchor takes the jamb's load)."""
+    where = {b["id"]: b["u"] for b in G.brackets()}
+    checked = 0
+    for unit in G.units():
+        if "corner" in (unit["lo_kind"], unit["hi_kind"]):
+            continue
+        checked += 1
+        rows = loads.unit_anchor_loads(unit, lambda u: 0.8)
+        mass, (ucg, wcg, _) = loads.unit_mass(unit)
+        lo, hi, _, _ = G.unit_edges(unit["face"], unit["index"])
+        weight, wind = mass * 9.81e-3, 0.8 * (hi - lo) * 1e-3 * 4.0
+        assert sum(r[3] * where[r[1]] for r in rows) == pytest.approx(weight * ucg, rel=1e-6)
+        assert sum(r[5] * where[r[1]] for r in rows) == pytest.approx(wind * (lo + hi) / 2, rel=1e-6)
+        # about the stack joint: the hooks are 86 mm above the upper floor and 200 mm behind the glass
+        arm = 4000.0 + 86.0 - 150.0
+        top = [r for r in rows if r[0] == unit["hung_from"]]
+        assert sum(r[4] for r in top) * arm == pytest.approx(-weight * (200.0 - wcg))
+        assert sum(r[5] for r in top) * arm == pytest.approx(wind * 2000.0)
+    assert checked == 12
+
+
 def test_peak_pressure_against_a_hand_calculation():
     # z = 9 m, terrain II: c_r = 0.19 ln(180) = 0.98666, v_m = 19.733 m/s, I_v = 1 / ln(180) = 0.19257
     # q_p = (1 + 7 * 0.19257) * 0.5 * 1.25 * 19.733^2 = 571.4 Pa

@@ -219,3 +219,24 @@ def test_loads_that_would_be_dropped_are_refused():
     m.load_udl("c", "E", (0, 0, -1))
     with pytest.raises(ValueError, match="do not exist"):
         m.solve("c")
+
+
+@pytest.mark.parametrize("area", [1e3, 1e5])
+def test_portal_with_nearly_rigid_axial_stiffness(area):
+    """Fixed-base portal, sway load H: base moment H h (3k + 1) / (2 (6k + 1)), k = (I/b) / (I/h).
+    With a very large EA the joints' rotations must still count as stiffened, not be held at zero."""
+    h, b, H = 4.0, 6.0, 10.0
+    m = Model()
+    for n, p in (("a", (0, 0, 0)), ("b", (0, 0, h)), ("c", (b, 0, h)), ("d", (b, 0, 0))):
+        m.node(n, p)
+    m.support("a", [1] * 6)
+    m.support("d", [1] * 6)
+    m.beam("left", "a", "b", E, G, area, IY, IY, J, (1, 0, 0))
+    m.beam("right", "d", "c", E, G, area, IY, IY, J, (1, 0, 0))
+    m.beam("top", "b", "c", E, G, area, IY, IY, J, (0, 0, 1))
+    m.load_node("c", "b", [H, 0, 0, 0, 0, 0])
+    r = m.solve("c")
+    k = h / b
+    assert r["zero_stiffness_dofs"] == 0
+    for n in "ad":
+        assert abs(r["reactions"][n][4]) == pytest.approx(H * h * (3 * k + 1) / (2 * (6 * k + 1)), rel=1e-5)
