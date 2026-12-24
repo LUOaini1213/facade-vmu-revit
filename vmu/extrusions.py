@@ -9,7 +9,7 @@ not copied from any supplier or project). Section coordinates (a, b):
 Mullions are split at each vertical joint: the unit on the +a side of a joint carries the male
 half (a tongue that crosses the joint), the unit on the -a side the female half (two slot legs
 that take the tongue). Head and sill transoms interlock the same way across the stack joint.
-The clearances around the tongue are INTERLOCK_CLEAR; tests measure them on the outlines.
+The clearances around the tongue are INTERLOCK_CLEAR; tests/test_library.py measures them on the outlines.
 
 Standard library only (imported inside Revit).
 """

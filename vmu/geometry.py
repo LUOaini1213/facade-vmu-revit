@@ -1,7 +1,7 @@
 """Where every element of the mock-up goes: units and their parts, anchors, steel, footings.
 
-The single source of geometry. The Revit jobs place exactly these elements (by id), the IFC and
-schedule checks read them back against this list, and the structural model is built from them.
+The single source of geometry. Planned, not written yet: Revit jobs that place exactly these
+elements (by id), IFC and schedule checks that read them back, and a structural model built from them.
 
 Face frames. Each face has a right-handed frame (d, n, z): d runs along the face, n = z x d
 points into the mock-up, and the section coordinates of every extrusion map a -> d, b -> n.

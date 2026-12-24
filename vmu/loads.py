@@ -2,8 +2,12 @@
 
 Weights come from the geometry: an extrusion weighs its profile area x length x density, glass and
 panels their volume x density. So the dead load the frame carries is the dead load of the parts that
-are modelled, and it changes when a profile or a glass make-up changes. After the Revit model exists,
-tests compare these weights with the material volumes Revit reports for the same elements.
+are modelled, and it changes when a profile or a glass make-up changes. Comparing
+these weights with the material volumes Revit reports is planned; there is no Revit model yet.
+
+Only the units are counted. The corner posts, starter channels and top closures
+(geometry.perimeter), the brackets, and the wind on the corner posts and fins are not in the anchor
+loads. The values are characteristic: no load factors or combinations are applied anywhere.
 
 Anchor loads are given per (level, anchor id) as characteristic forces in face axes:
   G   vertical dead load (kN, downward positive)

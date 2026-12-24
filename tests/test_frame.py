@@ -171,3 +171,72 @@ def test_reactions_balance_loads_on_a_space_frame():
         reac[:3] += f[:3]
         reac[3:] += f[3:] + np.cross(m.nodes[n], f[:3])
     assert np.allclose(total + reac, 0, atol=1e-9)
+
+
+def test_column_bends_about_the_axis_vecxz_selects():
+    """vecxz = global X on a vertical member puts local z along X: a push in X uses Iy, in Y uses Iz."""
+    P = 2.0
+    for f, dof, I in (([P, 0, 0, 0, 0, 0], 0, IY), ([0, P, 0, 0, 0, 0], 1, IZ)):
+        m = Model()
+        m.node("a", (0, 0, 0))
+        m.node("b", (0, 0, L))
+        m.support("a", [1] * 6)
+        m.beam("e", "a", "b", E, G, A, IY, IZ, J, (1, 0, 0))
+        m.load_node("c", "b", f)
+        assert m.solve("c")["u"]["b"][dof] == pytest.approx(P * L ** 3 / (3 * E * I), rel=1e-9)
+
+
+def test_truss_under_its_own_weight_is_pin_ended():
+    w = 1.5
+    m = Model()
+    m.node("a", (0, 0, 0))
+    m.node("b", (L, 0, 0))
+    m.support("a", [1] * 6)                        # clamped, so an end moment would show up here
+    m.support("b", [1] * 6)
+    m.truss("t", "a", "b", E, A)
+    m.load_udl("c", "t", (0, 0, -w))
+    r = m.solve("c")
+    for n in "ab":
+        assert r["reactions"][n] == pytest.approx([0, 0, w * L / 2, 0, 0, 0], abs=1e-12)
+    assert abs(m.internal(r, "t", "c", 3)[1][5]) == pytest.approx(w * L ** 2 / 8, rel=1e-12)
+
+
+def test_a_mechanism_is_refused():
+    m = Model()
+    m.node("a", (0, 0, 0))
+    m.node("b", (3, 2, 1))                         # inclined: no zero on the diagonal gives it away
+    m.support("a", [1] * 6)
+    m.beam("e", "a", "b", E, G, A, IY, IZ, J, (0, 0, 1), release_i=(4, 5))
+    m.load_node("c", "b", [0, 0, -1, 0, 0, 0])
+    with pytest.raises(ValueError, match="mechanism"):
+        m.solve("c")
+
+
+def test_loads_that_would_be_dropped_are_refused():
+    m, _ = cantilever([0, 0, -1, 0, 0, 0])
+    with pytest.raises(ValueError, match="unknown load case"):
+        m.solve("C")
+    m.load_udl("c", "E", (0, 0, -1))
+    with pytest.raises(ValueError, match="do not exist"):
+        m.solve("c")
+
+
+@pytest.mark.parametrize("area", [1e3, 1e5])
+def test_portal_with_nearly_rigid_axial_stiffness(area):
+    """Fixed-base portal, sway load H: base moment H h (3k + 1) / (2 (6k + 1)), k = (I/b) / (I/h).
+    With a very large EA the joints' rotations must still count as stiffened, not be held at zero."""
+    h, b, H = 4.0, 6.0, 10.0
+    m = Model()
+    for n, p in (("a", (0, 0, 0)), ("b", (0, 0, h)), ("c", (b, 0, h)), ("d", (b, 0, 0))):
+        m.node(n, p)
+    m.support("a", [1] * 6)
+    m.support("d", [1] * 6)
+    m.beam("left", "a", "b", E, G, area, IY, IY, J, (1, 0, 0))
+    m.beam("right", "d", "c", E, G, area, IY, IY, J, (1, 0, 0))
+    m.beam("top", "b", "c", E, G, area, IY, IY, J, (0, 0, 1))
+    m.load_node("c", "b", [H, 0, 0, 0, 0, 0])
+    r = m.solve("c")
+    k = h / b
+    assert r["zero_stiffness_dofs"] == 0
+    for n in "ad":
+        assert abs(r["reactions"][n][4]) == pytest.approx(H * h * (3 * k + 1) / (2 * (6 * k + 1)), rel=1e-5)

@@ -1,4 +1,4 @@
-"""Every number the mock-up is built from, in one place.
+"""The numbers the mock-up is built from. Wind parameters are in wind.py, the weight allowance in loads.py.
 
 Tags on each value:
   [geometry]    a design decision of this fictional mock-up; change it and the model follows
@@ -6,8 +6,8 @@ Tags on each value:
   [code]        a value taken from a standard; the clause is named
 
 Units: millimetres for lengths, kN, kPa (= kN/m2), MPa, kg/m3, unless the name says otherwise.
-Standard library only: the Revit jobs import this module inside Dynamo (CPython 3), the
-structural checks import it outside Revit, and both must see the same numbers.
+Standard library only: the Revit jobs (not written yet) are meant to import this module inside
+Dynamo (CPython 3) and the checks outside Revit, so that both see the same numbers.
 
 Axes: origin at the outside corner where the two glass planes meet, at ground level.
 +X runs along face A (the long face), +Y into the mock-up, +Z up. Face A faces south
@@ -82,7 +82,6 @@ FACADE_TOLERANCE = 5.0                 # [assumption] unit setting-out tolerance
 COLUMN_X = [425.0, 3000.0, 6000.0, 8575.0]   # column centrelines along X
 COLUMN_Y = [425.0, 3000.0]                   # front row, rear row
 EDGE_AXIS = 300.0                            # edge-beam centreline behind each glass plane
-EDGE_END = 50.0                              # edge beams run 50 mm past the last anchor
 PLAN_BRACED_BAYS = [(0, 1), (2, 3)]          # column-index pairs along X with plan bracing
 REAR_BRACED_BAYS = [(0, 1), (2, 3)]          # bays of the rear frame with vertical bracing
 SECTIONS = {                                 # member group -> section designation

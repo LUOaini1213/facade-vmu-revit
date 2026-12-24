@@ -5,21 +5,19 @@ Usage: python tools/run_job.py <job name> [timeout seconds] [--set NAME=VALUE ..
 Copies revit/jobs/<job name>.py to the bridge's job.py with a small header
 (repo path, job name, run time, and one string variable per --set), then
 waits until bridge_state.json reports that exact file content as finished.
-Needs Revit open with bridge.dyn loaded in Dynamo (Automatic run mode).
-
-The v1 clash run, for example:
-  python tools/run_job.py 06_structure --set CORNER_MODE=grid
-  python tools/run_job.py 08_checks --set CLASH_FILE=clash_v1.csv
+Needs Revit open with bridge.dyn loaded in Dynamo (Automatic run mode). The bridge folder is
+$REVIT_BRIDGE_DIR, or revit_bridge in the home folder. No job is written yet (see README).
 """
 import datetime
 import hashlib
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-BRIDGE = Path(r"C:\Users\LW\revit_bridge")
+BRIDGE = Path(os.environ.get("REVIT_BRIDGE_DIR") or Path.home() / "revit_bridge")
 
 
 def main():
@@ -34,7 +32,10 @@ def main():
         del args[i:i + 2]
     name = args[0]
     timeout = float(args[1]) if len(args) > 1 else 900.0
-    body = (REPO / "revit" / "jobs" / (name + ".py")).read_text(encoding="utf-8")
+    job = REPO / "revit" / "jobs" / (name + ".py")
+    if not job.is_file():
+        raise SystemExit("no such job: %s (the Revit jobs are not written yet)" % job.relative_to(REPO))
+    body = job.read_text(encoding="utf-8")
     header = "REPO = %r\nJOB_NAME = %r\nRUN_AT = %r\n" % (
         str(REPO), name, datetime.datetime.now().isoformat(timespec="seconds"))
     header += "".join("%s = %r\n" % kv for kv in settings)
